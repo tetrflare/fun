@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic Tac Toe Fun!</title>
+    <!-- Using Tailwind CSS for rapid UI development -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Using a playful font to match the game's theme -->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            overflow: hidden; /* Prevent scrollbars from appearing */
+        }
+        body {
+            font-family: 'Playfair Display', serif;
+            background-color: #f0f8ff; /* AliceBlue background */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            gap: 1rem;
+        }
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 8px;
+            border: 6px solid #4682b4; /* SteelBlue border */
+            border-radius: 10px;
+            padding: 10px;
+            background-color: #ffffff; /* White board background */
+            box-shadow: 5px 5px 15px rgba(0, 0, 0, 0.2);
+            /* Make the board scale with the smaller viewport dimension */
+            width: 85vmin;
+            height: 85vmin;
+            max-width: 600px;
+            max-height: 600px;
+            aspect-ratio: 1 / 1; /* Maintain a square aspect ratio */
+        }
+        .cell {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: clamp(2em, 15vmin, 6em); /* Responsive font size based on vmin */
+            cursor: pointer;
+            background-color: #e6e6fa; /* Lavender */
+            border: 4px solid #708090; /* SlateGray */
+            border-radius: 8px;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+            /* Prevent text selection */
+            user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+        }
+        .cell:hover {
+            background-color: #d8bfd8; /* Thistle */
+            transform: scale(1.05);
+        }
+        .status {
+            font-size: 1.8em;
+            text-align: center;
+            color: #333333;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.1);
+        }
+        .restart-button {
+            padding: 12px 25px;
+            font-size: 1.4em;
+            cursor: pointer;
+            background-color: #ff8c00; /* Orange */
+            color: white;
+            border: none;
+            border-radius: 6px;
+            box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.2);
+            transition: background-color 0.2s ease, transform 0.1s ease;
+        }
+        .restart-button:hover {
+            background-color: #ff7f50; /* Coral */
+            transform: scale(1.02);
+        }
+
+        /* Style for selected cell */
+        .cell.selected-x {
+            background-color: #ffcccb; /* Light Pink */
+        }
+        .cell.selected-o {
+            background-color: #add8e6; /* Light Blue */
+        }
+
+        /* Special case for the Poop theme */
+        body.poop-theme .cell.selected-x,
+        body.poop-theme .cell.selected-o {
+            background-color: #d2b48c; /* Tan color */
+        }
+
+        /* Animation for draw */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+        }
+
+        .status.draw {
+            animation: shake 0.5s linear 3;
+            color: #ff4040; /* Red text color for draw */
+        }
+        
+        /* New animation for winning emojis */
+        @keyframes celebrate {
+            0% { transform: scale(1) rotate(0deg); }
+            25% { transform: scale(1.5) rotate(15deg); }
+            50% { transform: scale(1.2) rotate(0deg); }
+            75% { transform: scale(1.5) rotate(-15deg); }
+            100% { transform: scale(1) rotate(0deg); }
+        }
+        
+        /* Animation for placing a piece */
+        @keyframes bounceIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            80% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .cell.win {
+            animation: celebrate 1s ease-in-out infinite;
+        }
+
+        .cell-bounce {
+            animation: bounceIn 0.5s ease-out;
+        }
+    </style>
+</head>
+<body>
+
+    <h1 class="text-4xl md:text-5xl text-yellow-800 drop-shadow-lg text-center">Tic Tac Toe Fun!</h1>
+
+    <div class="game-board" id="board">
+        <!-- Cells are generated by JavaScript now -->
+    </div>
+
+    <div class="status text-gray-800" id="status">
+        Your turn (X)!
+    </div>
+
+    <div class="flex flex-wrap items-center justify-center gap-4">
+        <button class="restart-button" id="restartButton">Restart Game</button>
+        <div>
+            <label for="gameMode" class="text-gray-800 mr-2">Mode:</label>
+            <select id="gameMode" class="p-1 rounded bg-white text-black">
+                <option value="pvp">Player vs Player</option>
+                <option value="pve">Player vs AI</option>
+            </select>
+        </div>
+        <div id="aiDifficultyDiv" style="display: none;">
+            <label for="aiDifficulty" class="text-gray-800 mr-2">AI:</label>
+            <select id="aiDifficulty" class="p-1 rounded bg-white text-black">
+                <option value="easy">Easy</option>
+                <option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
+            </select>
+        </div>
+        <div>
+            <label for="emojiTheme" class="text-gray-800 mr-2">Theme:</label>
+            <select id="emojiTheme" class="p-1 rounded bg-white text-black">
+                <option value="animals">Animals</option>
+                <option value="monsters">Monsters</option>
+                <option value="fruits">Fruits</option>
+                <option value="shapes">Shapes</option>
+                <option value="fire_ice">Fire & Ice</option>
+                <option value="sun_moon">Sun & Moon</option>
+                <option value="poop">Poop</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="flex flex-wrap justify-center gap-x-8 gap-y-2 text-gray-800">
+        <div>
+            <label for="playerXName" class="mr-2">Player X:</label>
+            <input type="text" id="playerXName" value="Player X" class="p-1 rounded bg-white text-black w-24">
+            Score: <span id="scoreX">0</span>
+        </div>
+        <div>
+            <label for="playerOName" class="mr-2">Player O:</label>
+            <input type="text" id="playerOName" value="Player O" class="p-1 rounded bg-white text-black w-24">
+            Score: <span id="scoreO">0</span>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // --- Configuration and Constants ---
+            const winningPatterns = [
+                [0, 1, 2], [3, 4, 5], [6, 7, 8],
+                [0, 3, 6], [1, 4, 7], [2, 5, 8],
+                [0, 4, 8], [2, 4, 6]
+            ];
+
+            const themes = {
+                animals: { 'X': '🐶', 'O': '🐱' },
+                monsters: { 'X': '👾', 'O': '🤖' },
+                fruits: { 'X': '🍎', 'O': '🍇' },
+                shapes: { 'X': '🔶', 'O': '🔵' },
+                fire_ice: { 'X': '🔥', 'O': '❄️' },
+                sun_moon: { 'X': '☀️', 'O': '🌙' },
+                poop: { 'X': '💩', 'O': '💩' }
+            };
+
+            // --- Main Game Object ---
+            const Game = {
+                // --- State Management Object ---
+                state: {
+                    board: Array(9).fill(null),
+                    currentPlayer: 'X',
+                    gameActive: true,
+                    gameMode: 'pvp',
+                    aiDifficulty: 'medium',
+                    currentEmojiTheme: 'animals',
+                    score: { X: 0, O: 0 },
+                    players: { X: 'Player X', O: 'Player O' },
+                    startingPlayer: 'X',
+                },
+
+                // --- DOM Element References ---
+                elements: {
+                    body: document.body,
+                    boardDiv: document.getElementById('board'),
+                    statusDiv: document.getElementById('status'),
+                    restartButton: document.getElementById('restartButton'),
+                    gameModeSelect: document.getElementById('gameMode'),
+                    aiDifficultyDiv: document.getElementById('aiDifficultyDiv'),
+                    aiDifficultySelect: document.getElementById('aiDifficulty'),
+                    emojiThemeSelect: document.getElementById('emojiTheme'),
+                    scoreXSpan: document.getElementById('scoreX'),
+                    scoreOSpan: document.getElementById('scoreO'),
+                    playerXNameInput: document.getElementById('playerXName'),
+                    playerONameInput: document.getElementById('playerOName'),
+                    cells: []
+                },
+
+                // --- Initialization ---
+                init() {
+                    this.renderBoard();
+                    this.addEventListeners();
+                    this.updateThemeClass();
+                    this.updateUI();
+                },
+
+                // --- Board and UI Rendering ---
+                renderBoard() {
+                    this.elements.boardDiv.innerHTML = '';
+                    for (let i = 0; i < 9; i++) {
+                        const cell = document.createElement('div');
+                        cell.classList.add('cell');
+                        cell.dataset.index = i;
+                        this.elements.boardDiv.appendChild(cell);
+                    }
+                    this.elements.cells = document.querySelectorAll('.cell');
+                },
+                
+                updateUI() {
+                    this.updateStatus();
+                    this.updateScores();
+                },
+                
+                // --- Event Handling ---
+                addEventListeners() {
+                    this.elements.boardDiv.addEventListener('click', this.handleCellClick.bind(this));
+                    this.elements.restartButton.addEventListener('click', this.restartGame.bind(this));
+                    this.elements.gameModeSelect.addEventListener('change', this.handleGameModeChange.bind(this));
+                    this.elements.aiDifficultySelect.addEventListener('change', this.handleAIDifficultyChange.bind(this));
+                    this.elements.emojiThemeSelect.addEventListener('change', this.handleThemeChange.bind(this));
+                    this.elements.playerXNameInput.addEventListener('input', (e) => this.handleNameChange(e, 'X'));
+                    this.elements.playerONameInput.addEventListener('input', (e) => this.handleNameChange(e, 'O'));
+                },
+
+                handleCellClick(event) {
+                    const index = event.target.dataset.index;
+                    if (!index || this.state.board[index] || !this.state.gameActive) {
+                        return;
+                    }
+                    
+                    if (this.state.gameMode === 'pve' && this.state.currentPlayer === 'O') {
+                        return;
+                    }
+
+                    this.placePiece(index, this.state.currentPlayer);
+
+                    if (this.state.gameActive) {
+                        this.state.currentPlayer = this.state.currentPlayer === 'X' ? 'O' : 'X';
+                        this.updateStatus();
+                        
+                        if (this.state.gameMode === 'pve' && this.state.currentPlayer === 'O' && this.state.gameActive) {
+                            setTimeout(() => this.aiMove(), 600);
+                        }
+                    }
+                },
+                
+                handleGameModeChange(event) {
+                    this.state.gameMode = event.target.value;
+                    this.elements.aiDifficultyDiv.style.display = (this.state.gameMode === 'pve') ? 'block' : 'none';
+                    this.state.startingPlayer = 'X';
+                    this.restartGame();
+                },
+
+                handleAIDifficultyChange(event) {
+                    this.state.aiDifficulty = event.target.value;
+                    this.restartGame();
+                },
+
+                handleThemeChange(event) {
+                    this.state.currentEmojiTheme = event.target.value;
+                    this.updateThemeClass();
+                    this.restartGame();
+                },
+
+                handleNameChange(event, player) {
+                    this.state.players[player] = event.target.value || `Player ${player}`;
+                    if (this.state.gameActive) {
+                        this.updateStatus();
+                    }
+                },
+
+                // --- Core Game Logic ---
+                placePiece(index, player) {
+                    this.state.board[index] = player;
+                    const cell = this.elements.cells[index];
+                    cell.textContent = this.getEmoji(player, this.state.currentEmojiTheme);
+                    cell.classList.add(player === 'X' ? 'selected-x' : 'selected-o', 'cell-bounce');
+                    setTimeout(() => cell.classList.remove('cell-bounce'), 500);
+                    
+                    this.checkForEndOfGame();
+                },
+
+                checkForEndOfGame() {
+                    const winInfo = this.checkWin(this.state.board);
+                    if (winInfo) {
+                        this.endGame(winInfo.winner, winInfo.pattern);
+                    } else if (this.checkDraw(this.state.board)) {
+                        this.endGame(null);
+                    }
+                },
+
+                endGame(winner, pattern = []) {
+                    this.state.gameActive = false;
+                    if (winner) {
+                        this.state.score[winner]++;
+                        pattern.forEach(index => this.elements.cells[index].classList.add('win'));
+                    }
+                    this.updateUI();
+                },
+                
+                restartGame() {
+                    this.state.board.fill(null);
+                    this.state.gameActive = true;
+                    this.state.currentPlayer = this.state.startingPlayer;
+                    
+                    this.elements.cells.forEach(cell => {
+                        cell.textContent = '';
+                        cell.classList.remove('selected-x', 'selected-o', 'win');
+                    });
+                    
+                    this.elements.statusDiv.classList.remove('draw');
+                    this.updateStatus();
+
+                    this.state.startingPlayer = this.state.startingPlayer === 'X' ? 'O' : 'X';
+                    
+                    if (this.state.gameMode === 'pve' && this.state.currentPlayer === 'O') {
+                        setTimeout(() => this.aiMove(), 600);
+                    }
+                },
+
+                // --- UI Update Functions ---
+                updateStatus() {
+                    const winInfo = this.checkWin(this.state.board);
+                    const isDraw = this.checkDraw(this.state.board);
+                    
+                    if (winInfo) {
+                        const winnerName = this.state.players[winInfo.winner];
+                        this.elements.statusDiv.textContent = `${winnerName} wins! 🎉`;
+                    } else if (isDraw) {
+                        this.elements.statusDiv.textContent = "It's a draw! 🤝";
+                        this.elements.statusDiv.classList.add('draw');
+                    } else {
+                        const currentPlayerName = this.state.players[this.state.currentPlayer];
+                        this.elements.statusDiv.textContent = `Turn: ${currentPlayerName}`;
+                    }
+                },
+
+                updateScores() {
+                    this.elements.scoreXSpan.textContent = this.state.score.X;
+                    this.elements.scoreOSpan.textContent = this.state.score.O;
+                },
+
+                updateThemeClass() {
+                    if (this.state.currentEmojiTheme === 'poop') {
+                        this.elements.body.classList.add('poop-theme');
+                    } else {
+                        this.elements.body.classList.remove('poop-theme');
+                    }
+                },
+
+                // --- Helper and Pure Functions ---
+                getEmoji(player, theme) {
+                    return themes[theme]?.[player] || themes['animals'][player];
+                },
+
+                checkWin(board) {
+                    for (const pattern of winningPatterns) {
+                        const [a, b, c] = pattern;
+                        if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+                            return { winner: board[a], pattern: pattern };
+                        }
+                    }
+                    return null;
+                },
+
+                checkDraw(board) {
+                    return board.every(cell => cell !== null);
+                },
+
+                // --- AI Logic ---
+                aiMove() {
+                    if (!this.state.gameActive) return;
+
+                    const availableCells = this.state.board.map((cell, index) => cell === null ? index : null).filter(val => val !== null);
+                    let moveIndex;
+
+                    // 'Easy' difficulty: Purely random move
+                    if (this.state.aiDifficulty === 'easy') {
+                        moveIndex = availableCells[Math.floor(Math.random() * availableCells.length)];
+                        this.placePiece(moveIndex, 'O');
+                        this.state.currentPlayer = 'X';
+                        this.updateStatus();
+                        return;
+                    }
+
+                    // --- Logic for Medium and Hard ---
+                    
+                    // 1. Check for a winning move for the AI
+                    for (const index of availableCells) {
+                        const tempBoard = [...this.state.board];
+                        tempBoard[index] = 'O';
+                        if (this.checkWin(tempBoard)) {
+                            moveIndex = index;
+                            break;
+                        }
+                    }
+
+                    // 2. Block the player's winning move
+                    if (moveIndex === undefined) {
+                        for (const index of availableCells) {
+                            const tempBoard = [...this.state.board];
+                            tempBoard[index] = 'X';
+                            if (this.checkWin(tempBoard)) {
+                                moveIndex = index;
+                                break;
+                            }
+                        }
+                    }
+
+                    // --- 'Hard' difficulty specific strategy ---
+                    if (moveIndex === undefined && this.state.aiDifficulty === 'hard') {
+                        // 3. Prioritize center
+                        if (availableCells.includes(4)) {
+                            moveIndex = 4;
+                        } else {
+                        // 4. Prioritize corners
+                            const corners = [0, 2, 6, 8].filter(i => availableCells.includes(i));
+                            if (corners.length > 0) {
+                                moveIndex = corners[Math.floor(Math.random() * corners.length)];
+                            }
+                        }
+                    }
+                    
+                    // 5. Fallback to a random move if no strategic move was found
+                    if (moveIndex === undefined) {
+                        moveIndex = availableCells[Math.floor(Math.random() * availableCells.length)];
+                    }
+
+                    this.placePiece(moveIndex, 'O');
+                    this.state.currentPlayer = 'X';
+                    this.updateStatus();
+                }
+            };
+
+            // --- Start the game ---
+            Game.init();
+        });
+    </script>
+</body>
+</html>
